@@ -123,7 +123,9 @@ Each question file registers a section with `QB.add(number, title, syllabusRefs,
 
 The app shuffles the answer order at runtime, so the correct answer is always written second in the file.
 
-To **add a section**, create `questions/s18.js` using the same format, add a matching `<script src="questions/s18.js"></script>` line in `index.html`, and add the file to the `FILES` list in `sw.js` (bumping `VERSION`) so it is available offline.
+To **add a section**, create the next file (for example `questions/s24.js`) in the same format and add a matching `<script>` line in `index.html`. Then raise the section count in `sw.js` and bump `VERSION` so the file is available offline. After any change to the questions, run `node tools/check-questions.js`. It checks the format and the wiring, and reports answer-guessing cues.
+
+Contributors and coding agents: see [AGENTS.md](AGENTS.md) for how the code is organized, the rules for writing questions, and a release checklist.
 
 ## Disclaimer
 
