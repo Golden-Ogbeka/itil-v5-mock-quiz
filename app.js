@@ -9,7 +9,7 @@ const EXAM_SECS_PER_Q = 90;                       // 60 minutes for 40 questions
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const isList = o => /^\d and \d$/.test(o);
+const isList = o => /^\d(, \d)* and \d$/.test(o);
 const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const FLAG = `<svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path class="pole" d="M5 21V4"/><path class="cloth" d="M5 4h11l-2.2 4L16 12H5"/></svg>`;
 
@@ -460,6 +460,7 @@ function results(){
   const missed = state.qs.filter((q, i) => !state.picks[i].ok);
   const rq = reviewIds().length;
   let html = `<div class="topbar"><button class="ghost" id="home">← Home</button><span class="meta">${esc(state.title)}</span></div>
+  ${pass ? `<div class="congrats noprint" role="status"><span class="cg-icon" aria-hidden="true">🎉</span><div><b>${pct >= 90 ? 'Outstanding!' : pct >= 80 ? 'Excellent work!' : 'Congratulations, you passed!'}</b><span>You scored ${pct}%, ${pct - 65} point${pct - 65 === 1 ? '' : 's'} above the pass mark.</span></div></div>` : ''}
   <div class="card result-sheet">
     <div class="rs-head"><div><div class="eyebrow">Provisional result</div><b style="font-size:1.05rem">ITIL® Foundation (Version 5) – Practice Exam</b></div>
       <span class="verdict-tag ${pass ? 'pass' : 'fail'}">${pass ? 'PASS' : 'FAIL'}</span></div>
@@ -495,6 +496,43 @@ function results(){
   on('missed', () => startExam(n, idx));
   document.getElementById('onlyWrong').onchange = e => app.querySelectorAll('.r-ok').forEach(r => r.classList.toggle('hidden', e.target.checked));
   window.scrollTo(0, 0);
+  if (pass) celebrate(pct);
+}
+
+/* Confetti burst on a pass; a bigger burst for higher scores. Skipped when the user prefers reduced motion. */
+function celebrate(pct){
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const old = document.getElementById('confetti'); if (old) old.remove();
+  const cv = document.createElement('canvas');
+  cv.id = 'confetti'; cv.setAttribute('aria-hidden', 'true');
+  cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999';
+  document.body.appendChild(cv);
+  const ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  let W = innerWidth, H = innerHeight;
+  const size = () => { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size(); addEventListener('resize', size);
+  const colors = ['#f2b705', '#e4572e', '#29a36a', '#2e86de', '#9b5de5', '#ff6fb5'];
+  const count = pct >= 90 ? 260 : pct >= 80 ? 200 : 150;
+  const bits = Array.from({length: count}, (_, i) => {
+    const left = i % 2 === 0, a = (left ? -60 : -120) * Math.PI / 180 + (Math.random() - .5) * .9, v = 10 + Math.random() * 10;
+    return {x: left ? 0 : W, y: H * .8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+      r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: colors[i % colors.length], round: Math.random() < .3};
+  });
+  const start = performance.now();
+  (function frame(t){
+    const el = t - start; ctx.clearRect(0, 0, W, H);
+    let alive = 0;
+    for (const b of bits) {
+      b.vy += .25; b.vx *= .99; b.vy *= .99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+      if (b.y > H + 20) continue; alive++;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, el - 3500) / 1000);
+      ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.c;
+      if (b.round) { ctx.beginPath(); ctx.arc(0, 0, b.w / 2, 0, 7); ctx.fill(); } else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(b.r)));
+      ctx.restore();
+    }
+    if (alive && el < 4500 && document.body.contains(cv)) requestAnimationFrame(frame);
+    else { removeEventListener('resize', size); cv.remove(); }
+  })(start);
 }
 
 /* ---------- study ---------- */
